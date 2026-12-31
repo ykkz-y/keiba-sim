@@ -165,7 +165,7 @@ CREATE TABLE IF NOT EXISTS history_winner (
     year INTEGER, race_name TEXT, grade TEXT, horse_id INTEGER
 );
 
--- JRA賞(年度表彰)
+-- 年度表彰
 CREATE TABLE IF NOT EXISTS award (
     year INTEGER, category TEXT, horse_id INTEGER, score REAL
 );

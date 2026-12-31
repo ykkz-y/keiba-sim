@@ -480,7 +480,7 @@ routes.push([/^#\/family\/(\d+)(?:\/(\w+))?$/, async (id, mode) => {
     ${renderTree(d.nodes, row, d.mode === 'mares' ? 4 : 99)}`;
 }]);
 
-// ---- リーディング・JRA賞・記録 ----
+// ---- リーディング・年度表彰・記録 ----
 const LEADING_TABS = [['sire', '種牡馬'], ['bms', '母父'], ['jockey', '騎手'], ['trainer', '調教師'], ['owner', '馬主'], ['breeder', '生産者']];
 const pct = (v) => `${Number(v).toFixed(1)}%`;
 
@@ -506,9 +506,9 @@ routes.push([/^#\/leading(?:\/(\w+))?(?:\/(\w+))?$/, async (kind, year) => {
 
 routes.push([/^#\/awards(?:\/(\d+))?$/, async (year) => {
   const d = await get('awards', year ? { year } : {});
-  if (!d.years.length) { main.innerHTML = '<h1>JRA賞</h1><p class="muted">まだ1年が終わっていません。</p>'; return; }
+  if (!d.years.length) { main.innerHTML = '<h1>年度表彰</h1><p class="muted">まだ1年が終わっていません。</p>'; return; }
   const short = (c) => c.replace('最優秀', '').replace('ダート短距離・マイル馬', 'ダート短・マイル').replace('ダート中長距離馬', 'ダート中長');
-  main.innerHTML = `<h1>${d.year}年度 JRA賞</h1>
+  main.innerHTML = `<h1>${d.year}年 年度表彰</h1>
     <div class="tabs">${d.years.map((y) => `<a href="#/awards/${y}" class="${y === d.year ? 'on' : ''}">${y}</a>`).join('')}</div>
     <p class="muted small">重賞の着順をポイント化して選出(G1勝ち10点・2着4点・3着2点、主要G1の勝ちは+2点、G2勝ち4点、G3勝ち2点)。ダートは短距離・マイル(1600m以下)と中長距離(1700m以上)の2部門。</p>
     <table><thead><tr><th>部門</th><th>受賞馬</th><th>性齢</th><th>父</th><th>点</th><th>この年の重賞勝ち</th></tr></thead><tbody>
@@ -585,7 +585,7 @@ async function pagePerson(id) {
       <tr class="sum"><td>通算</td><td></td><td class="num">${t.wins}</td><td class="num">${t.seconds}</td><td class="num">${t.thirds}</td><td class="num">${t.starts - t.wins - t.seconds - t.thirds}</td><td class="num">${t.starts}</td>
         <td class="num">${pct(t.win_rate)}</td><td class="num">${pct(t.top3_rate)}</td><td class="num">${t.gwins}</td><td class="num">${t.g1}</td><td class="num">${yen(t.earn)}</td></tr>
       </tbody></table></div>` : '<p class="muted">JRAのレースの成績はまだありません。</p>'}
-    ${p.awards.length ? `<h2>JRA賞</h2><div class="panel">${p.awards.map((a) => `${a.year} ${esc(a.category)} ${horseLink(a.horse_id, a.horse)}`).join('<br>')}</div>` : ''}
+    ${p.awards.length ? `<h2>年度表彰</h2><div class="panel">${p.awards.map((a) => `${a.year} ${esc(a.category)} ${horseLink(a.horse_id, a.horse)}`).join('<br>')}</div>` : ''}
     ${p.graded_wins.length ? `<h2>主な勝ち鞍 <span class="muted small">重賞 ${p.graded_wins.length}勝(交流・海外を含む)</span></h2><div class="scroll"><table><thead><tr><th>年</th><th>レース</th><th>馬</th>${p.kind === 'jockey' ? '' : '<th>騎手</th>'}</tr></thead><tbody>
       ${p.graded_wins.map((x) => `<tr><td>${x.year}</td><td>${x.prehistory ? `${badge(x.grade)}${esc(x.short)} <span class="muted small">前史</span>` : raceLink(x.race_id, x.short, x.grade)}</td>
         <td>${horseLink(x.horse_id, x.horse)}</td>${p.kind === 'jockey' ? '' : `<td>${x.prehistory ? '' : personLink(x.jockey_id, x.jockey)}</td>`}</tr>`).join('')}

@@ -1000,7 +1000,7 @@ def year_end(w):
     breeding.retire_to_stud(w, stud_cands, date)
     breeding.cull_breeding_stock(w, y, date)
     for _y, cat, hid, _sc in awards.compute(w.con, y):
-        w.event(date, 'award', f'JRA賞 {cat}: {w.name_of(hid)}', hid)
+        w.event(date, 'award', f'年度表彰 {cat}: {w.name_of(hid)}', hid)
     w.flush(full=True)
     hof.year_end(w, y, date)   # 顕彰馬(その年に引退した馬を、年度代表馬の選出のあとに判定)
     breeding.recruit_mares(w, y)

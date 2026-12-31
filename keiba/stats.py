@@ -1,4 +1,4 @@
-"""画面向け: リーディング・JRA賞・記録。"""
+"""画面向け: リーディング・年度表彰・記録。"""
 from . import awards, courses, racedata
 
 LEADING_KINDS = {

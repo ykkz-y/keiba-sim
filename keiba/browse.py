@@ -122,7 +122,7 @@ def person(w, pid):
         info['horses_past'] = [_hrow(w, r) for r in past]
         info['horses_past_total'] = npast
 
-    # JRA賞を取った関係馬(騎手は勝ち鞍の多い主戦騎手として数えない)
+    # 年度表彰を取った関係馬(騎手は勝ち鞍の多い主戦騎手として数えない)
     if kind != 'jockey':
         hcol = col.replace('r.', 'h.')
         info['awards'] = [dict(year=r['year'], category=r['category'], horse_id=r['horse_id'],

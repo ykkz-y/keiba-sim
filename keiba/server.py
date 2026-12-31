@@ -196,7 +196,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _allowed(self):
+        """この画面からの要求だけを受け付ける(ほかのサイトのページから操作・閲覧されないように)。"""
+        port = self.server.server_port
+        hosts = {f'127.0.0.1:{port}', f'localhost:{port}'}
+        if self.headers.get('Host', '').lower() not in hosts:
+            return False
+        origin = self.headers.get('Origin')   # ブラウザ以外からの要求には付かない
+        return origin is None or origin.lower() in {f'http://{h}' for h in hosts}
+
     def do_GET(self):
+        if not self._allowed():
+            return self._send(403, dict(error='この画面以外からの操作は受け付けません'))
         u = urllib.parse.urlparse(self.path)
         if not u.path.startswith('/api/'):
             return self._static(u.path)
@@ -208,6 +219,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(500, dict(error=str(e)))
 
     def do_POST(self):
+        ctype = self.headers.get('Content-Type', '').split(';')[0].strip().lower()
+        if not self._allowed() or ctype != 'application/json':
+            self.close_connection = True   # 本文を読まずに断る
+            return self._send(403, dict(error='この画面以外からの操作は受け付けません'))
         u = urllib.parse.urlparse(self.path)
         n = int(self.headers.get('Content-Length') or 0)
         body = json.loads(self.rfile.read(n) or b'{}')

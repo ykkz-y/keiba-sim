@@ -32,7 +32,7 @@
 | `local.py` | 地方競馬(地方移籍・交流重賞の地方所属馬) |
 | `overseas.py` | 海外の世界(欧・米・豪・香の架空の馬)、海外レース、来日・遠征の補正 |
 | `imports.py` | 大手牧場による繁殖牝馬・種牡馬の輸入、`COUNTRY_NAME` |
-| `awards.py` | JRA 賞(年末) |
+| `awards.py` | 年度表彰(年末) |
 | `market.py` | セリ(セレクト・サマー・オータム・繁殖牝馬)と馬体の印象 |
 | `mating.py` | 配合: 予約(`mating_plan`)、種付け・再種付け |
 | `fanvote.py` | 宝塚記念・有馬記念のファン投票 |
@@ -53,7 +53,7 @@
   - 条件戦は除外回数の多い馬を優先する
 - `finish_week`: レース計算 → 結果の記録 → 休養(`ready_at`)・故障・調子 → 週末の処理
   - 週末の処理: セリ(`market.weekly`)、配合(`mating.weekly`)、ファン投票(`fanvote.weekly`)
-- `year_end`: 引退(G1馬は好調なら現役を続ける)→ 地方移籍 → 海外の世代交代 → 輸入 → 種牡馬入り・繁殖入り → `cull_breeding_stock` → JRA 賞 → 顕彰馬の判定(`hof.year_end`)→ 繁殖牝馬の補充 → 種付け料の更新
+- `year_end`: 引退(G1馬は好調なら現役を続ける)→ 地方移籍 → 海外の世代交代 → 輸入 → 種牡馬入り・繁殖入り → `cull_breeding_stock` → 年度表彰 → 顕彰馬の判定(`hof.year_end`)→ 繁殖牝馬の補充 → 種付け料の更新
 
 ### 1年の主な予定(週)
 
@@ -86,7 +86,7 @@
 | `race` / `result` | レースと出走馬ごとの結果(着順・タイム・通過順・上がり・オッズ・人気・賞金) |
 | `history_winner` | 前史の重賞勝ち馬 |
 | `family` / `nick` | 牝系 / 系統どうしの相性(`w.nicks[(父系, 母父系)]`) |
-| `award` | JRA 賞 |
+| `award` | 年度表彰 |
 | `event` | ニュース(`w.event(date, kind, text, horse_id)`) |
 | `meta` | 年・週・設定。`db.get_meta/set_meta` |
 | `sale_lot` | セリの上場馬と結果 |
@@ -164,6 +164,7 @@
   - セリ: `#/market`、`#/sale/<year>/<key>`
 - 今いる画面のメニューは `markNav()` が光らせる。下の階層は `NAV_PARENT` で親の項目に寄せる
 - API は `server.py` の `_api_get`・`_api_post`。時間を進める処理は別スレッドで1週ずつ行い、DB へのアクセスはロックで1週単位に区切る
+- ほかのサイトのページから操作されないよう、`Handler._allowed` で `Host` と `Origin` を確かめ、POST は `Content-Type: application/json` だけを受け付ける(それ以外は 403)
 - 起動時はセーブを開かない。画面で選んだときに `App.open` が開く
 
 ## 10. 直すときの約束事
