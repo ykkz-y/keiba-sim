@@ -11,7 +11,7 @@
 - 眺めるだけ。馬主や馬券などの操作は足さない
 - ポートは 8300(Windows 以外は 28300)
 - 標準ライブラリだけで動かす
-- ブラウザ版(GitHub Pages)は、公開するかを利用者に聞いてから。公開のための `.github/workflows/pages.yml` は入れていない(`tools/common_diff.py` が「こちらにありません」と出すのはこのため)
+- ブラウザ版は GitHub Pages で公開している(https://ykkz-y.github.io/keiba-sim/)。`main` に送るたびに `.github/workflows/pages.yml` が組み立てて置き直す
 
 ## ブラウザ版の測定
 
@@ -26,7 +26,7 @@ Windows のヘッドレス Chrome(デスクトップ機)で測った値。シー
 | 約10年後の1週(保存まで) | 約2秒 |
 | 約10年後の読み込み直し | 約3秒 |
 
-時間は許せる範囲だが、セーブが1年で約17〜23MB増え続ける。スマートフォンの実機、Firefox・Safari、GitHub Pages への公開は確かめていない。
+時間は許せる範囲だが、セーブが1年で約17〜23MB増え続ける。スマートフォンの実機と Firefox・Safari は確かめていない。
 
 ## 直すときに確かめること
 
