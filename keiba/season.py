@@ -8,7 +8,7 @@ import math
 import random
 import statistics
 
-from . import (awards, breeding, courses, fanvote, hof, imports, lifecycle, local, market, mating, names, names_en, overseas,
+from . import (awards, breeding, courses, db, fanvote, hof, imports, lifecycle, local, market, mating, names, names_en, overseas,
                program, race, rotation)
 from .genetics import clamp
 from .model import Person
@@ -69,7 +69,7 @@ def new_year(w):
     _people_turnover(w)
     w.par = statistics.median(race.core_ability(h, frac_age(h, y, 26)) for h in w.live('racing')
                               if y - h.birth_year >= 3) if w.live('racing') else 55.0
-    w.con.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('par', ?)", (str(w.par),))
+    db.set_meta(w.con, par=w.par)
 
 
 def _people_turnover(w):
@@ -761,7 +761,7 @@ def finish_week(w, pend, detail=True):
         year_end(w)
         w.year += 1
         w.week = 0
-    w.flush()
+    w.flush(full=False)
 
 
 def _run_one(w, r, weather, going, detail):

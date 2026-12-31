@@ -1,11 +1,14 @@
 """新しい世界(架空)の生成: 人物、祖先馬、ニックス表、そして前史。"""
-import time
+import random
 
-from . import breeding, db, genetics, names, prehistory
-from .model import Horse, Person, World
+from . import breeding, db, genetics, hof, names, prehistory
+from .core import Progress
+from .model import LIVE, Horse, Person, World
 
 N_FOUNDER_SIRES = 30
 N_FOUNDER_MARES = 100
+START_YEAR = 2026
+PREHISTORY_YEARS = 30
 
 
 def _make_people(w, start_year):
@@ -120,23 +123,32 @@ def _fake_career(rng, h, top):
     h.thirds = rng.randint(0, max(0, h.starts - h.wins - h.seconds) // 2)
 
 
-def new_world(path, seed=None, start_year=2026, prehistory_years=30, log=print):
-    """新しい世界を作る(架空の祖先から、前史を prehistory_years 年回す)。"""
-    w = World(path, seed or 0)
+def create(path, seed, start_year=START_YEAR, prehistory_years=PREHISTORY_YEARS):
+    """架空の祖先から前史を1年ずつ進めて世界を作る手順。Progress を返しながら進み、最後に世界を返す。"""
+    w = World(path, seed)
+    w.rng = random.Random(seed)
     w.con = db.create(path)
-    db.set_meta(w.con, 'start_year', start_year)
-    db.set_meta(w.con, 'rating_version', 2)
-    db.set_meta(w.con, 'seed', seed)
-    y0 = start_year - prehistory_years
-    t0 = time.time()
-    _make_people(w, start_year)
-    _make_founders(w, y0)
-    breeding.update_stud_fees(w)
-    for y in range(y0, start_year):
-        prehistory.run_year(w, y)
-        if log:
-            log(f'{y}年 {time.time() - t0:5.1f}s  現役{len(w.live("racing"))} 繁殖牝馬{len(w.live("broodmare"))} '
-                f'種牡馬{len(w.live("stallion"))} 当歳{sum(1 for h in w.horses.values() if h.birth_year == y)}')
+    try:
+        db.set_meta(w.con, start_year=start_year)
+        y0 = start_year - prehistory_years
+        _make_people(w, start_year)
+        _make_founders(w, y0)
+        breeding.update_stud_fees(w)
+        for i, y in enumerate(range(y0, start_year)):
+            yield Progress(i, prehistory_years, f'前史 {y}年({i + 1}/{prehistory_years}年目)')
+            prehistory.run_year(w, y)
+            w.con.commit()      # 作っている途中の世界は別名のファイルなので、ここでは確定してよい
+        _open_first_year(w, start_year)
+        w.con.commit()
+        w.con.execute('VACUUM')     # 前史で空いた領域を詰めて、セーブを小さくする
+    except BaseException:       # 停止されたときも接続を閉じる
+        w.con.close()
+        raise
+    return w
+
+
+def _open_first_year(w, start_year):
+    """前史を終えて、開幕前の状態にする。"""
     w.year = start_year
     w.week = 0
     # 現役馬の状態を初期化(前史の馬は年明けから順次出走できる)
@@ -146,5 +158,27 @@ def new_world(path, seed=None, start_year=2026, prehistory_years=30, log=print):
         a = start_year - h.birth_year
         h.cur_weight = int(h.pot['body'] - (10 if a == 3 else 0) + w.rng.gauss(0, 6))
         h.dirty = True
+    hof.ensure(w)
+    w.prune_names()
     w.flush()
-    return w
+    # 前史だけで使った状態を捨て、並び順をセーブから読み直した順にそろえる
+    ids = [r['id'] for r in w.con.execute(f'SELECT * FROM horse WHERE status IN ({",".join("?" * len(LIVE))})', LIVE)]
+    for seq, hid in enumerate(ids, 1):
+        h = w.horses[hid]
+        h.seq, h.tmp, h.written = seq, {'in_db': True}, None
+    w.next_seq = len(ids) + 1
+    w.con.execute('DELETE FROM horse_exact')
+    w.flush()       # 振り直した並び順を書く
+
+
+def new_world(path, seed=0, prehistory_years=PREHISTORY_YEARS, log=print):
+    """tools 用: 世界をその場で作り切って、確定した状態で返す。"""
+    steps = create(path, seed, prehistory_years=prehistory_years)
+    while True:
+        try:
+            p = next(steps)
+        except StopIteration as e:
+            e.value.con.commit()
+            return e.value
+        if log:
+            log(p.label)

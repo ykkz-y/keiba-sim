@@ -35,6 +35,8 @@ def main():
         y = w.year
         while w.year == y:
             season.advance_week(w, detail=False)
+        w.flush()
+        w.con.commit()
         n = w.con.execute("SELECT COUNT(*) FROM result r JOIN race c ON c.id=r.race_id JOIN horse h ON h.id=r.horse_id "
                           "WHERE c.year=? AND h.country IS NULL AND c.venue IN (%s)" % ','.join(
                               f"'{v}'" for v in overseas.courses.OVERSEAS_VENUES), (y,)).fetchone()[0]

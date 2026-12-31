@@ -196,7 +196,7 @@ def run_year(w, y):
     retirees = _retire(w, y, racing)
     breeding.retire_to_stud(w, retirees, f'{y}-12-28')
     breeding.cull_breeding_stock(w, y, f'{y}-12-28')
-    w.flush()
+    w.flush(full=False)
     breeding.update_stud_fees(w)
     if y % 5 == 0:
         w.prune_names()

@@ -4,23 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>競馬シミュレーター</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
   <div class="bar">
     <a class="logo" href="#/">競馬シミュレーター</a>
-    <span id="date" class="date"></span>
-    <a id="savename" class="savechip hidden" href="#/saves" title="セーブ一覧を開く"></a>
+    <span id="date"></span>
     <div class="adv">
-      <button data-until="week" class="primary" title="1週進める(キーボードの N でも進めます)">1週進める <kbd>N</kbd></button>
+      <button data-until="week" data-key="n" class="primary" title="キーボードの N でも進めます">1週進める <kbd>N</kbd></button>
       <button data-until="month">1ヶ月</button>
       <button data-until="year">年末まで</button>
-      <button id="adv-years">N年…</button>
-      <button id="stop" class="hidden">停止</button>
+      <span class="years"><input id="years" type="number" min="1" max="100" value="5" aria-label="進める年数"><button data-until="years" data-years="#years">年進める</button></span>
+      <button id="stop" hidden>停止</button>
     </div>
-    <div id="progress" class="progress hidden"><div id="progress-bar"></div><span id="progress-text"></span></div>
+    <button id="menu-button" aria-expanded="false">メニュー</button>
   </div>
+  <div id="progress" hidden><div></div><span></span></div>
   <nav aria-label="メニュー">
     <a href="#/">ホーム</a>
     <div class="nav-group" role="group" aria-label="データ">
@@ -43,6 +45,8 @@
   </nav>
 </header>
 <main id="main"></main>
+<script src="chart.js"></script>
 <script src="app.js"></script>
+<script src="pages.js"></script>
 </body>
 </html>

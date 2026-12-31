@@ -276,7 +276,7 @@ def recruit_mares(w, year):
         h.status = 'broodmare'
         h.owner_id = h.breeder_id or w.pick_breeder()
         h.dirty = True
-        w.horses[h.id] = h
+        w.adopt(h)
     return len(rows)
 
 

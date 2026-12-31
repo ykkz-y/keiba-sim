@@ -24,14 +24,6 @@ ASSIGN_WEEK = 42      # オータムセールの後、残った1歳馬に馬主�
 MARE_LOTS_WEEK = 43   # 繁殖牝馬セールの上場馬を決める
 
 
-def setup(con):
-    con.execute('CREATE TABLE IF NOT EXISTS sale_lot (id INTEGER PRIMARY KEY, year INTEGER, sale TEXT, '
-                'session TEXT, lot INTEGER, horse_id INTEGER, seller_id INTEGER, est INTEGER, '
-                'price INTEGER, buyer_id INTEGER, status TEXT)')
-    con.execute('CREATE INDEX IF NOT EXISTS ix_sale_lot_horse ON sale_lot(horse_id)')
-    con.execute('CREATE INDEX IF NOT EXISTS ix_sale_lot_sale ON sale_lot(year, sale)')
-
-
 # ---- 見立て(乱数の流れを乱さない、馬ごとに決まったぶれ) ----------------------------------
 
 def _u(w, hid, key):
@@ -108,7 +100,6 @@ def _add_lot(w, year, sale, session, h, seller_id):
 
 def new_year(w, y, yearlings):
     """年明け: 1歳馬と当歳馬の一部をセリの上場予定にし、残りの1歳馬(馬主を決める馬)を返す。"""
-    setup(w.con)
     sellable = [h for h in yearlings if h.owner_id is None]
     rest = [h for h in yearlings if h not in set(sellable)]
     sellable.sort(key=lambda h: -market_value(w, h))
@@ -171,7 +162,6 @@ def _yen_text(man):
 
 def run_sale(w, key):
     """セリを行う。"""
-    setup(w.con)
     y = w.year
     wk, name, _s = SALES[key]
     rng = random.Random((w.seed or 0) * 31337 + y * 10 + wk)
@@ -237,7 +227,6 @@ def horse_card(w, h):
 
 
 def catalog(w, year, key, q):
-    setup(w.con)
     rows = w.con.execute('SELECT * FROM sale_lot WHERE year=? AND sale=? ORDER BY lot', (year, key)).fetchall()
     sex = q.get('sex')
     sire = (q.get('sire') or '').strip()
@@ -270,7 +259,6 @@ def catalog(w, year, key, q):
 
 
 def sales_list(w):
-    setup(w.con)
     out = []
     for r in w.con.execute("SELECT year, sale, COUNT(*) n, SUM(status='sold') s, AVG(CASE WHEN status='sold' THEN price END) a, "
                            "MAX(price) m FROM sale_lot GROUP BY year, sale ORDER BY year DESC"):

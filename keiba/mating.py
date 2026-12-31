@@ -18,8 +18,7 @@ def book(w, year):
     w.con.execute('DELETE FROM mating_plan WHERE year=?', (year,))
     w.con.executemany('INSERT OR REPLACE INTO mating_plan(year, mare_id, stallion_id, round) VALUES (?,?,?,1)',
                       [(year, m.id, s.id) for m, s in breeding.plan_matings(w, year)])
-    db.set_meta(w.con, f'mating_booked_{year}', 1)
-    w.con.commit()
+    db.set_meta(w.con, **{f'mating_booked_{year}': True})
 
 
 def _execute(w, year, rnd):
@@ -35,7 +34,6 @@ def _execute(w, year, rnd):
     if rnd == 1:
         w.con.executemany('INSERT OR REPLACE INTO mating_plan(year, mare_id, stallion_id, round) VALUES (?,?,?,2)',
                           [(year, m.id, s.id) for m, s, ok in res if not ok])
-    w.con.commit()
 
 
 def weekly(w, wk):
@@ -48,4 +46,3 @@ def weekly(w, wk):
     elif wk == REMATE_WEEK:
         _execute(w, y, 2)
         w.con.execute('DELETE FROM mating_plan WHERE year<=?', (y,))
-        w.con.commit()

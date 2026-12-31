@@ -1,4 +1,4 @@
-"""画面(ブラウザ)向けのデータ取得。すべて dict / list を返し、server.py が JSON にする。"""
+"""画面(ブラウザ)向けのデータ取得。すべて dict / list を返し、subject.py の GET から使う。"""
 import datetime
 
 from . import genetics, imports, market, program, racedata

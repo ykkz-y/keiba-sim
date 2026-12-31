@@ -98,7 +98,7 @@ def recruit_from_db(w):
     cands.sort(key=lambda x: -x[0])
     added = 0
     for _v, h in cands[:POOL_TARGET - n]:
-        w.horses[h.id] = h
+        w.adopt(h)
         make_local(w, h)
         h.ready_at = w.year * 60 + max(1, w.week)   # 補充した馬はすぐ出走できる
         added += 1

@@ -17,8 +17,6 @@ def _join_h(kind):
 def _rank_of(w, kind, year, pid):
     """その年のリーディング順位。終わった年の順位表はセーブに保存して、2回目からは計算しない。"""
     con = w.con
-    con.execute('CREATE TABLE IF NOT EXISTS person_rank (kind TEXT, year INTEGER, person_id INTEGER, rank INTEGER, '
-                'PRIMARY KEY (kind, year, person_id))')
     done = year < w.year
     if done and con.execute('SELECT 1 FROM person_rank WHERE kind=? AND year=? LIMIT 1', (kind, year)).fetchone():
         r = con.execute('SELECT rank FROM person_rank WHERE kind=? AND year=? AND person_id=?', (kind, year, pid)).fetchone()

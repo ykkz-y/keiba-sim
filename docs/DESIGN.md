@@ -4,6 +4,7 @@
 
 - 言語: Python 3.12 以上の**標準ライブラリだけ**。画面は素の HTML/CSS/JS(フレームワークなし)
 - 起動: `python main.py` → `keiba.server.main()` が `127.0.0.1:8300`(Windows 以外は 28300)で待ち受け、ブラウザを開く
+- 土台はひな形(`sim-template`)の形。同じコードがブラウザだけでも動く(Pyodide)
 
 ## 1. 概要
 
@@ -16,11 +17,27 @@
 
 ## 2. モジュールの地図(`keiba/`)
 
+### 土台(ひな形と共通。題材の都合では手を入れない)
+
 | ファイル | 役割 |
 |---|---|
-| `model.py` | `Horse`・`Person`・`World`。動いている馬だけメモリに持ち、引退馬は DB にだけある。`World.flush()` で書き出し |
-| `db.py` | スキーマ(`SCHEMA`)、`connect`(マイグレーション・追加テーブル)、`create`、`get_meta`/`set_meta` |
-| `world.py` | 新しい世界: 人物・祖先馬・ニックス表 → `prehistory.run_year` を30年 |
+| `app.py` | 画面からの要求、世界の作成と進行、セーブ。確定(`commit`)はここだけ |
+| `core.py` | `UserError`・`Progress`・`Ask`(このシミュレーターは尋ねないので `Ask` は使わない) |
+| `db.py` | 接続、`meta` 表(値は JSON)、版の読み替え、乱数の状態 |
+| `server.py` / `browser.py` | 手元版のサーバー / ブラウザ版の窓口 |
+| `web/app.js`・`browser.js`・`worker.js`・`chart.js`・`style.css` | 画面の土台 |
+
+一覧は `python tools/common_diff.py --list`、ひな形との違いは `python tools/common_diff.py`。直したらひな形にも反映する。
+
+### 題材
+
+| ファイル | 役割 |
+|---|---|
+| `info.py` | 保存先の名前(`SLUG`)、題名、ポート、セーブの版 |
+| `subject.py` | `app.py` から呼ばれる窓口。作成・進行の手順、画面の読み出し(`GET`)と操作(`POST`) |
+| `schema.py` | 表の定義(`SCHEMA`)と版の読み替え(`MIGRATE`) |
+| `model.py` | `Horse`・`Person`・`World`。動いている馬だけメモリに持ち、引退馬は DB にだけある。`World.flush()` で書き出し、`World.load` で読み直し |
+| `world.py` | 新しい世界: 人物・祖先馬・ニックス表 → `prehistory.run_year` を30年(1年ずつ区切る手順) |
 | `prehistory.py` | 前史のまとめ計算(レースを1つずつは回さない)。重賞の勝ち馬を `history_winner` に |
 | `season.py` | **1週の進行の中心**。`prepare_week`(出走馬を決める)/ `finish_week`(レース・休養・故障・週末の処理)/ `year_end` |
 | `race.py` | 1レースの計算(能力→タイム→着順・通過順・上がり)、`core_ability`、`aptitude` |
@@ -38,16 +55,16 @@
 | `fanvote.py` | 宝塚記念・有馬記念のファン投票 |
 | `hof.py` | 顕彰馬(自動選出・手動の追加/取り消し) |
 | `api.py` / `browse.py` / `stats.py` | 画面用の読み出し(馬・レース・人物・検索・系統図・リーディングなど) |
-| `server.py` | http.server。`/api/<ep>` の GET/POST と静的ファイル。`App` がセーブを開閉 |
 | `names.py` / `names_en.py` | 馬名・人名・牧場名の生成(カタカナ部品、外国馬は英単語) |
-| `web/` | `index.html`・`app.js`(SPA。`routes.push([正規表現, 関数])`)・`style.css` |
+| `web/index.html`・`pages.js`・`theme.css` | 競馬の画面と色。`routes.push([正規表現, HTML を返す関数])` |
 
 その他: `tools/*.py`(検証用のスクリプト)、`save/`(セーブ。git の対象外)。
 
 ## 3. 時間の進み方
 
 - 1年 = 53週前後。`w.year`・`w.week`(0 = 開幕前)。通算週は `season.aw(year, week) = year*60 + week`(`ready_at` などに使う)
-- `server.App.advance` が週単位でジョブを回す。1週 = `season.prepare_week(w)`→ `season.finish_week(w, pend)`
+- `subject.advance` が週単位の手順。1週 = `season.prepare_week(w)`→ `season.finish_week(w, pend)`。1週ごとに `app.py` が書き出して確定し、停止やエラーのときは前の週まで戻る
+- 「年末まで」「N年」は、開幕前に始めると1週多く進む(`subject.weeks_of` が53週で数えるため)
 - `prepare_week`: 番組を用意し、出走できる馬(`ready_at <= now`)が各レースに申し込み、重賞は頭数をそろえ(`_fill_graded`)、定員オーバーは除外する
   - 除外の優先: 重賞は賞金順 → 格上挑戦から外れる → ファン投票の上位10頭は外れない
   - 条件戦は除外回数の多い馬を優先する
@@ -73,11 +90,25 @@
 
 - `World.horses` には**動いている馬**(現役・幼駒・種牡馬・繁殖牝馬・海外の現役/種牡馬/繁殖牝馬など)だけを持つ。引退馬は `flush` のたびにメモリから外れ、DB にだけ残る。引退馬が必要なら `Horse.from_row(con.execute('SELECT * FROM horse WHERE id=?'))` で読む
 - `World.ped[id] = (sire_id, dam_id, name, sex, birth_year, country)` は全馬の血統の索引(引退馬も含む)。父や名前を変えたら `ped` も直す
-- **`flush` の落とし穴**: DB に既にある馬は、`STATE` の列(クラス・成績・状態など)しか UPDATE されない
-  - 血統(`sire_id`)・系統・`bv`/`pot`・名前を書き換えたときは、`h.tmp['in_db'] = False` にして行ごと INSERT OR REPLACE させる
-- `h.dirty = True` を付けないと書かれない。人物は `p.dirty`
+- `World.flush()` は、動いている馬のうち、前に書いた内容から変わったものを書く。確定はしない
+  - 生まれた後に変わりうる列(`STATE`)しか UPDATE しない。血統(`sire_id`)・系統・`bv`/`pot` を書き換えたときは、`h.tmp['in_db'] = False` にして行ごと INSERT OR REPLACE させる
+- `flush(full=False)` は `h.dirty` の馬だけを書く(進行の途中で使う)。人物は `p.dirty`
 
-### 4.2 テーブル(`db.py` の SCHEMA と `connect` で作るもの)
+**開き直しても同じ結果にする**(`tools/replay_check.py` で確かめる)
+
+結果に効くメモリーの状態は、すべてセーブに入れる。
+
+| 状態 | 入れる場所 |
+|---|---|
+| 乱数 | `meta` の `rng` |
+| `World.horses` の並び順(抽選の結果に効く) | `horse.seq`。馬をメモリーに入れるときは `World.adopt` を使う |
+| `Horse.tmp` のうち週をまたぐもの(`model.MEMO`) | `horse.memo` |
+| 丸める前の `bv`・`pot`(`horse` の列は小数3桁) | `horse_exact`(動いている馬だけ) |
+| 使用中の馬名 | `used_name` |
+
+週をまたいで使う値を `tmp` や `World` に足すときは、ここにも足す。
+
+### 4.2 テーブル(`schema.py` の SCHEMA。`meta` は `db.py`)
 
 | テーブル | 中身 |
 |---|---|
@@ -88,19 +119,20 @@
 | `family` / `nick` | 牝系 / 系統どうしの相性(`w.nicks[(父系, 母父系)]`) |
 | `award` | 年度表彰 |
 | `event` | ニュース(`w.event(date, kind, text, horse_id)`) |
-| `meta` | 年・週・設定。`db.get_meta/set_meta` |
+| `meta` | 年・週・設定・乱数の状態。`db.get_meta/set_meta` |
 | `sale_lot` | セリの上場馬と結果 |
 | `mating` / `mating_plan` | 種付けの記録 / 予定(`year, mare_id, round` が主キー) |
 | `fan_vote` | ファン投票(`stage` 1・2 = 中間、3 = 最終) |
 | `hall_of_fame` | 顕彰馬(`how` = auto/manual、`status` = in/removed) |
-| `person_rank` | 人物の年ごとの成績 |
+| `person_rank` | 終わった年のリーディング順位 |
+| `used_name` / `horse_exact` | 開き直しても同じ結果にするための状態(4.1) |
 
-マイグレーションは `db.connect` で行う(列の追加は `_MIGRATE`、古いセーブの「死亡」は引退に直す、など)。新しい列・テーブルは必ずここで既存セーブにも足す。
+表を変えたら `info.VERSION` を上げ、`schema.MIGRATE[前の版]` に読み替えを足す。版がないころのセーブは開けない。
 
 ### 4.3 馬の状態(`horse.status`)
 
 `foal`(当歳・1歳)→ `racing`(JRA)/ `local`(地方)→ `retired` / `stallion` / `broodmare`。
-海外の馬は `overseas` / `f_stallion` / `f_broodmare`(`country` あり)。`dead` は使わない(古いセーブは `connect` で直る)。
+海外の馬は `overseas` / `f_stallion` / `f_broodmare`(`country` あり)。`dead` は使わない。
 
 ## 5. 能力と遺伝(`genetics.py`)
 
@@ -150,18 +182,18 @@
 - 祖先の種牡馬30頭(それぞれが系統の祖)と、牝系100(祖先の牝馬とその娘)から始める
 - 前史30年はまとめ計算(`prehistory.run_year`)。レースは1つずつ回さない
 - 前史の重賞: G1 馬は G1 中心(G3 に出ず、G2 は半分見送る)、`PH_G1_GO=0.85`、得意距離から600m(`PH_DIST_BAND`)を超えるレース・苦手な馬場には出ない、2歳 G1 は1つまで
-- 顕彰馬は、セーブを開いたときに1回だけまとめて判定する(`hof.ensure`、meta `hof_init`)
+- 顕彰馬は、世界を作った直後に1回まとめて判定する(`hof.ensure`)
+- 前史は1年ずつ区切り、区切りで停止できる。作っている途中の世界は別名のファイルで、できあがってから名前を変える
 
 ## 9. 画面と API
 
-画面は `web/app.js` の `routes`(ハッシュの正規表現と関数の組)で切り替える。
+画面は `routes`(ハッシュの正規表現と、HTML を返す関数の組)で切り替える。競馬の画面は `web/pages.js`。描いた後のボタンは `main` でまとめて受ける。
 
 | 画面 | 何を見るか |
 |---|---|
 | **進行・全体** | |
 | `#/` | ホーム。最近の重賞の結果とニュース |
-| `#/saves` | セーブの一覧。開く・名前を変える・別名で保存。セーブを開いていないときはここに来る |
-| `#/new` | シードとファイル名を決めて新しい世界を作る |
+| `#/saves` | セーブの一覧(土台の画面)。開く・名前を変える・別名で残す・新しい世界を作る。ブラウザ版は書き出し・読み込み・削除もできる |
 | `#/settings` | 馬の能力を表示するか、外国の馬・人の名前をカタカナとアルファベットのどちらにするか |
 | **日程・レース** | |
 | `#/calendar/<year>` | 1年の開催日と競馬場、その日の重賞 |
@@ -193,10 +225,11 @@
 
 `<year>`・`<kind>`・`<tab>` は省ける(`#/sale` を除く)。
 
-- 今いる画面のメニューは `markNav()` が光らせる。下の階層は `NAV_PARENT` で親の項目に寄せる
-- API は `server.py` の `_api_get`・`_api_post`。時間を進める処理は別スレッドで1週ずつ行い、DB へのアクセスはロックで1週単位に区切る
-- ほかのサイトのページから操作されないよう、`Handler._allowed` で `Host` と `Origin` を確かめ、POST は `Content-Type: application/json` だけを受け付ける(それ以外は 403)
-- 起動時はセーブを開かない。画面で選んだときに `App.open` が開く
+- 今いる画面のメニューは土台が目印を付ける。下の階層は `pages.js` の `parents` で親の項目に寄せる
+- API は `subject.GET`・`subject.POST`。時間を進める処理は別スレッドで1週ずつ行い、DB へのアクセスはロックで1週単位に区切る
+- `GET` で計算した結果を残す場合(年度表彰、リーディング順位)は、その場で `commit` する。`POST` と進行の中では `commit` しない
+- 手元版は、ほかのサイトのページから操作されないよう `Host`・`Origin`・`Content-Type` を確かめる(`server.py`)
+- ブラウザ版は `python tools/build_site.py --serve` で組み立てて開く。保存先は IndexedDB の `/save-keiba-sim`
 
 ## 10. 直すときの約束事
 
@@ -207,8 +240,9 @@
 ### よくある落とし穴
 
 - `flush` の UPDATE は `STATE` の列だけ(4.1)。血統・能力を変えたら `tmp['in_db']=False`
+- `w.horses` に直接代入しない(`World.adopt` を使う)
 - 引退馬はメモリにいない。`w.horses.get(id)` が None なら DB から読む
 - 輸入馬は `country` が空、`origin` に生産国が入る。日本馬だけの統計では `origin IS NULL` で絞る
 - `prepare_week` より前は `w.program` が空(世界を作った直後の週0)。海外の世界は1週目に作られる(`overseas.ensure_world`)
 - 週の番号は年をまたぐと戻る。「○週まで回す」ときは年も見る
-- `db.connect` のマイグレーションは、テーブルがまだないとき(新しいセーブ)にも通るように書く
+- メモリーにだけ持つ状態を足すと、開き直したときに結果が変わる(4.1)。足したら `replay_check.py` を回す

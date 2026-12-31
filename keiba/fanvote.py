@@ -95,7 +95,6 @@ def run_stage(w, name, stage, share):
     w.con.execute('DELETE FROM fan_vote WHERE year=? AND race=? AND stage=?', (y, name, stage))
     w.con.executemany('INSERT INTO fan_vote(year, race, stage, rank, horse_id, votes) VALUES (?,?,?,?,?,?)',
                       [(y, name, stage, i + 1, h.id, v) for i, (h, v) in enumerate(rows)])
-    w.con.commit()
     w._fanvote = None
     date = program.week_saturday(y, w.week).isoformat()
     head = '・'.join(f'{i + 1}位 {w.name_of(h.id)}({v:,}票)' for i, (h, v) in enumerate(rows[:3]))
