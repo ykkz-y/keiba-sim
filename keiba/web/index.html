@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>競馬シミュレーター</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="logo" href="#/">競馬シミュレーター</a>
+    <span id="date" class="date"></span>
+    <a id="savename" class="savechip hidden" href="#/saves" title="セーブ一覧を開く"></a>
+    <div class="adv">
+      <button data-until="week" class="primary" title="1週進める(キーボードの N でも進めます)">1週進める <kbd>N</kbd></button>
+      <button data-until="month">1ヶ月</button>
+      <button data-until="year">年末まで</button>
+      <button id="adv-years">N年…</button>
+      <button id="stop" class="hidden">停止</button>
+    </div>
+    <div id="progress" class="progress hidden"><div id="progress-bar"></div><span id="progress-text"></span></div>
+  </div>
+  <nav aria-label="メニュー">
+    <a href="#/">ホーム</a>
+    <div class="nav-group" role="group" aria-label="データ">
+      <span class="nav-label" aria-hidden="true">データ</span>
+      <a href="#/calendar">開催日程</a>
+      <a href="#/graded">重賞</a>
+      <a href="#/leading">リーディング</a>
+      <a href="#/awards">JRA賞</a>
+      <a href="#/records">記録</a>
+      <a href="#/sirelines">系統図</a>
+      <a href="#/hof">顕彰馬</a>
+      <a href="#/market">セリ</a>
+    </div>
+    <div class="nav-group nav-tools">
+      <form id="search-form" role="search"><input id="search" type="search" placeholder="馬名で検索" aria-label="馬名で検索"></form>
+      <a href="#/find">詳細検索</a>
+    </div>
+    <a href="#/saves" class="right">セーブ</a>
+    <a href="#/settings">設定</a>
+  </nav>
+</header>
+<main id="main"></main>
+<script src="app.js"></script>
+</body>
+</html>
