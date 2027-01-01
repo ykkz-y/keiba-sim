@@ -122,12 +122,20 @@ main.addEventListener('click', async (e) => {
   } catch (err) { toast(err.message); }
 });
 
+// ---- 更新履歴の画面 ----
+// 中身は題材の changelog.js に書く。世界が無くても開ける
+function pageChangelog() {
+  const days = CHANGELOG.map(([date, items]) => `<h2>${esc(date)}</h2><ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`).join('');
+  return `<h1>更新履歴</h1>${days || '<p>まだありません。</p>'}`;
+}
+routes.push([/^#\/changelog$/, pageChangelog]);
+
 // ---- 画面の切り替え ----
 let seq = 0, shown = '';
 async function route() {
   const me = ++seq;
   const h = location.hash || '#/';
-  if (st.no_world && h !== '#/saves') { location.hash = '#/saves'; return; }
+  if (st.no_world && h !== '#/saves' && h !== '#/changelog') { location.hash = '#/saves'; return; }
   const m = routes.map(([re, fn]) => [h.match(re), fn]).find((x) => x[0]);
   const key = h.split(/[/?]/)[1] || '', nav = parents[key] || key;
   document.querySelectorAll('nav a').forEach((a) => a.toggleAttribute('aria-current', a.getAttribute('href').split('/')[1] === nav));
