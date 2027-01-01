@@ -8,7 +8,7 @@ import operator
 import random
 import struct
 
-from . import db, names_en, program
+from . import codec, db, names_en, program
 from .genetics import TRAITS
 
 # local = 地方所属(交流重賞にだけ出る)。overseas / f_stallion / f_broodmare = 海外の現役馬・種牡馬・繁殖牝馬
@@ -24,8 +24,7 @@ _SCALAR = ['id', 'name', 'sex', 'birth_year', 'color', 'color_gene', 'sire_id', 
 # 生まれた後に変わりうる列(既に DB にある馬はこれだけ UPDATE する)
 STATE = [k for k in _SCALAR if k not in ('id', 'birth_year', 'color', 'color_gene', 'sire_id', 'dam_id',
                                          'line_id', 'inbreed_f', 'nick', 'hand')]
-COLUMNS = (_SCALAR + ['venue_aff'] + [f'bv_{k}' for k in TRAITS] + [f'pot_{k}' for k in TRAITS]
-           + ['seq', 'memo'])
+COLUMNS = _SCALAR + ['venue_aff', 'ability', 'seq', 'memo']
 _state = operator.attrgetter(*STATE, 'seq')
 # Horse.tmp のうち、週をまたいで結果に効くもの。セーブに入れ、開き直したときに戻す
 MEMO = ('excluded', 'dwait', 'abroad_before', 'lv')
@@ -63,10 +62,7 @@ class Horse:
 
     def to_row(self):
         row = [getattr(self, k) for k in _SCALAR]
-        row.append(json.dumps(self.venue_aff, ensure_ascii=False) if self.venue_aff else None)
-        row += [round(self.bv[k], 3) for k in TRAITS]
-        row += [round(self.pot[k], 3) for k in TRAITS]
-        row += [self.seq, self.memo()]
+        row += [codec.pack_affinity(self.venue_aff), codec.pack_ability(self.bv, self.pot), self.seq, self.memo()]
         return row
 
     def exact_row(self):
@@ -76,9 +72,8 @@ class Horse:
     def from_row(cls, r):
         keys = set(r.keys())
         kw = {k: (r[k] if k in keys else None) for k in _SCALAR}
-        kw['venue_aff'] = json.loads(r['venue_aff']) if r['venue_aff'] else {}
-        kw['bv'] = {k: r[f'bv_{k}'] for k in TRAITS}
-        kw['pot'] = {k: r[f'pot_{k}'] for k in TRAITS}
+        kw['venue_aff'] = codec.unpack_affinity(r['venue_aff'])
+        kw['bv'], kw['pot'] = codec.unpack_ability(r['ability'])
         kw['seq'] = r['seq']
         h = cls(**kw)
         h.dirty = False

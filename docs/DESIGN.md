@@ -36,6 +36,7 @@
 | `info.py` | 保存先の名前(`SLUG`)、題名、ポート、セーブの版 |
 | `subject.py` | `app.py` から呼ばれる窓口。作成・進行の手順、画面の読み出し(`GET`)と操作(`POST`) |
 | `schema.py` | 表の定義(`SCHEMA`)と版の読み替え(`MIGRATE`) |
+| `codec.py` | 馬の能力と競馬場の相性を、セーブ用のバイナリに詰める・戻す |
 | `model.py` | `Horse`・`Person`・`World`。動いている馬だけメモリに持ち、引退馬は DB にだけある。`World.flush()` で書き出し、`World.load` で読み直し |
 | `world.py` | 新しい世界: 人物・祖先馬・ニックス表 → `prehistory.run_year` を30年(1年ずつ区切る手順) |
 | `prehistory.py` | 前史のまとめ計算(レースを1つずつは回さない)。重賞の勝ち馬を `history_winner` に |
@@ -103,16 +104,25 @@
 | 乱数 | `meta` の `rng` |
 | `World.horses` の並び順(抽選の結果に効く) | `horse.seq`。馬をメモリーに入れるときは `World.adopt` を使う |
 | `Horse.tmp` のうち週をまたぐもの(`model.MEMO`) | `horse.memo` |
-| 丸める前の `bv`・`pot`(`horse` の列は小数3桁) | `horse_exact`(動いている馬だけ) |
+| 丸める前の `bv`・`pot`(`horse.ability` は小数3桁) | `horse_exact`(動いている馬だけ) |
 | 使用中の馬名 | `used_name` |
 
 週をまたいで使う値を `tmp` や `World` に足すときは、ここにも足す。
 
-### 4.2 テーブル(`schema.py` の SCHEMA。`meta` は `db.py`)
+### 4.2 セーブの大きさ
+
+全レース・全出走馬の記録を残すので、進めるほど大きくなる。ブラウザ版はセーブ全体を保存し直すので、大きさが保存と読み込みの時間に効く。
+
+- `bv`・`pot`・`venue_aff` は列に分けず、バイナリにする(`codec.py`)。SQL で能力の値を使えないので、集計は Python で戻してから行う
+- `result` は `WITHOUT ROWID`。主キーの索引を別に持たない
+- 索引は、進行と、1頭・1レースの表示で使うものだけにする。調教師・馬主・生産者・生年・牝系・父系で探す画面は、表を端から読む
+- 形質(`TRAITS`)と競馬場(`VENUES`)の並びはバイナリの中身に使う。並べ替えや追加をするときは版を上げて読み替える
+
+### 4.3 テーブル(`schema.py` の SCHEMA。`meta` は `db.py`)
 
 | テーブル | 中身 |
 |---|---|
-| `horse` | 全馬。基本・成績・状態・`bv_*`/`pot_*`(形質ごと)・`line_id`(系統の祖の id)・`family_id`・`origin`(輸入馬の生産国)・`country`(海外所属) |
+| `horse` | 全馬。基本・成績・状態・`ability`(形質ごとの `bv`・`pot`)・`venue_aff`(競馬場の相性)・`line_id`(系統の祖の id)・`family_id`・`origin`(輸入馬の生産国)・`country`(海外所属) |
 | `person` | 騎手・調教師・馬主・生産者。`scale`(規模)、`intl`(海外志向) |
 | `race` / `result` | レースと出走馬ごとの結果(着順・タイム・通過順・上がり・オッズ・人気・賞金) |
 | `history_winner` | 前史の重賞勝ち馬 |
@@ -130,7 +140,7 @@
 
 表を変えたら `info.VERSION` を上げ、`schema.MIGRATE[前の版]` に読み替えを足す。版がないころのセーブは開けない。
 
-### 4.3 馬の状態(`horse.status`)
+### 4.4 馬の状態(`horse.status`)
 
 `foal`(当歳・1歳)→ `racing`(JRA)/ `local`(地方)→ `retired` / `stallion` / `broodmare`。
 海外の馬は `overseas` / `f_stallion` / `f_broodmare`(`country` あり)。`dead` は使わない。

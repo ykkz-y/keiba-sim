@@ -9,7 +9,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.stdout.reconfigure(encoding='utf-8')
 
-from keiba import genetics, world  # noqa: E402
+from keiba import codec, genetics, world  # noqa: E402
 
 
 def pedigree_lines(w, hid, gen=5):
@@ -67,9 +67,12 @@ def main():
     print(f'   平均 {sum(fs) / len(fs) * 100:.2f}%  3.125%以上(3×3相当) {sum(f >= 0.031 for f in fs) / len(fs) * 100:.1f}%')
 
     print('\n■ 能力の推移(世代ごとの素質の平均: スピード / スタミナ)')
-    for r in con.execute('SELECT birth_year, AVG(pot_speed), AVG(pot_stamina), COUNT(*) FROM horse '
-                         'GROUP BY birth_year HAVING birth_year % 5 = 0 ORDER BY 1'):
-        print(f'   {r[0]}年生  {r[1]:.1f} / {r[2]:.1f}  ({r[3]}頭)')
+    gens = collections.defaultdict(list)
+    for year, blob in con.execute('SELECT birth_year, ability FROM horse WHERE birth_year % 5 = 0'):
+        gens[year].append(codec.unpack_ability(blob)[1])
+    for year, pots in sorted(gens.items()):
+        speed, stamina = (sum(p[k] for p in pots) / len(pots) for k in ('speed', 'stamina'))
+        print(f'   {year}年生  {speed:.1f} / {stamina:.1f}  ({len(pots)}頭)')
 
     print('\n■ 前史の日本ダービー・有馬記念の勝ち馬(直近5年)')
     for r in con.execute("SELECT year, race_name, horse_id FROM history_winner WHERE race_name IN ('日本ダービー','有馬記念') "

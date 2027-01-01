@@ -1,7 +1,7 @@
 """画面(ブラウザ)向けのデータ取得。すべて dict / list を返し、subject.py の GET から使う。"""
 import datetime
 
-from . import genetics, imports, market, program, racedata
+from . import codec, genetics, imports, market, program, racedata
 from .genetics import TRAITS
 
 CLASS_NAME = {'newcomer': '未出走', 'maiden': '未勝利', '1win': '1勝クラス', '2win': '2勝クラス',
@@ -239,7 +239,7 @@ def horse(w, hid):
     info['hof'] = hof.status_of(w, hid)
     info['favorite'] = favorite.has(w, hid)
     if w.show_all:
-        pot = h.pot if h is not None else {k: row[f'pot_{k}'] for k in TRAITS}
+        pot = h.pot if h is not None else codec.unpack_ability(row['ability'])[1]
         info['abilities'] = _abilities(pot, age if age else 4)
     info['sales'] = market.sale_history(w, hid)
     info['career'] = _career(w, hid)

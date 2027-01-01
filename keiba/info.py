@@ -3,4 +3,4 @@
 SLUG = 'keiba-sim'              # ブラウザの保存領域と鍵の名前。同じ公開元のアプリどうしで重ならないようにする
 TITLE = '競馬シミュレーター'    # 画面の外(コンソール)に出す名前。画面の見出しは web/index.html
 PORT = 8300                     # 手元版の番号。Windows 以外は +20000
-VERSION = 2                     # セーブの版。表を変えたら上げて、schema.py の MIGRATE に読み替えを足す
+VERSION = 3                     # セーブの版。表を変えたら上げて、schema.py の MIGRATE に読み替えを足す

@@ -1,37 +1,11 @@
 """表の定義(題材ファイル)。meta 表は db.py が作る"""
+import json
+
+from . import codec
 from .genetics import TRAITS
 
-_trait_cols = ',\n'.join(f'    bv_{k} REAL, pot_{k} REAL' for k in TRAITS)
-
-SCHEMA = f"""
--- 人物: 騎手 jockey / 調教師 trainer / 馬主 owner / 生産者 breeder
-CREATE TABLE IF NOT EXISTS person (
-    id INTEGER PRIMARY KEY,
-    kind TEXT NOT NULL,
-    name TEXT NOT NULL,
-    sex TEXT,
-    birth_year INTEGER,
-    region TEXT,              -- 美浦/栗東、牧場の所在地など
-    prefix TEXT,              -- 馬主の冠名
-    skill REAL,               -- 騎乗・調教・相馬眼など
-    scale INTEGER,            -- 馬主の規模、牧場の繁殖牝馬数の目安、厩舎の馬房数
-    money INTEGER,            -- 所持金(万円)
-    active INTEGER DEFAULT 1,
-    from_year INTEGER,        -- デビュー・開業年
-    to_year INTEGER,          -- 引退年
-    intl REAL,                -- 海外志向度 0〜1(馬主・調教師)
-    name_en TEXT              -- 外国人の英字名
-);
-
--- 牝系(家系)。root_mare_id がその家系の祖。分岐した家系は parent_id を持つ。
-CREATE TABLE IF NOT EXISTS family (
-    id INTEGER PRIMARY KEY,
-    root_mare_id INTEGER,
-    parent_id INTEGER,
-    name TEXT
-);
-
-CREATE TABLE IF NOT EXISTS horse (
+# 版の読み替えでも作り直すので、この2つの表の定義は分けておく
+HORSE_TABLE = """CREATE TABLE IF NOT EXISTS horse (
     id INTEGER PRIMARY KEY,
     name TEXT,                -- 未登録の当歳・1歳は NULL(表示は「母名の生年」)
     sex TEXT NOT NULL,        -- 牡 牝 騸
@@ -52,9 +26,9 @@ CREATE TABLE IF NOT EXISTS horse (
     death_year INTEGER,
     inbreed_f REAL,
     nick REAL,
-{_trait_cols},
+    ability BLOB,             -- 育種価 bv と素質 pot(codec.py)
     hand REAL,                -- 正=右回り得意
-    venue_aff TEXT,           -- JSON {{場: 補正}}
+    venue_aff BLOB,           -- 競馬場ごとの補正(codec.py)
     style TEXT,               -- 脚質
     -- 競走成績(集計値。明細は result)
     cls TEXT,                 -- 現在のクラス newcomer/maiden/1win/2win/3win/open
@@ -88,13 +62,59 @@ CREATE TABLE IF NOT EXISTS horse (
     -- 開き直しても同じ結果にするための、メモリーの状態(model.py)
     seq INTEGER,                  -- World.horses に並んでいる順
     memo TEXT                     -- Horse.tmp のうち週をまたぐもの(JSON)
+);"""
+
+RESULT_TABLE = """CREATE TABLE IF NOT EXISTS result (
+    race_id INTEGER,
+    horse_id INTEGER,
+    frame INTEGER, number INTEGER,
+    impost REAL,              -- 斤量
+    jockey_id INTEGER, trainer_id INTEGER, owner_id INTEGER,
+    body_weight INTEGER, weight_diff INTEGER,
+    odds REAL, popularity INTEGER,
+    finish INTEGER,           -- 着順(取消・除外・中止は NULL)
+    status TEXT,              -- '' / 取消 / 除外 / 中止 / 降着
+    time REAL,                -- 走破タイム(秒)
+    margin TEXT,              -- 着差
+    corners TEXT,             -- コーナー通過順 例 '3-3-2-1'
+    last3f REAL,              -- 上り3F
+    prize INTEGER,            -- 獲得賞金(万円)
+    cond REAL,                -- レース時点の調子(-1〜+1)
+    PRIMARY KEY (race_id, horse_id)
+) WITHOUT ROWID;"""
+
+SCHEMA = f"""
+-- 人物: 騎手 jockey / 調教師 trainer / 馬主 owner / 生産者 breeder
+CREATE TABLE IF NOT EXISTS person (
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL,
+    name TEXT NOT NULL,
+    sex TEXT,
+    birth_year INTEGER,
+    region TEXT,              -- 美浦/栗東、牧場の所在地など
+    prefix TEXT,              -- 馬主の冠名
+    skill REAL,               -- 騎乗・調教・相馬眼など
+    scale INTEGER,            -- 馬主の規模、牧場の繁殖牝馬数の目安、厩舎の馬房数
+    money INTEGER,            -- 所持金(万円)
+    active INTEGER DEFAULT 1,
+    from_year INTEGER,        -- デビュー・開業年
+    to_year INTEGER,          -- 引退年
+    intl REAL,                -- 海外志向度 0〜1(馬主・調教師)
+    name_en TEXT              -- 外国人の英字名
 );
+
+-- 牝系(家系)。root_mare_id がその家系の祖。分岐した家系は parent_id を持つ。
+CREATE TABLE IF NOT EXISTS family (
+    id INTEGER PRIMARY KEY,
+    root_mare_id INTEGER,
+    parent_id INTEGER,
+    name TEXT
+);
+
+{HORSE_TABLE}
 CREATE INDEX IF NOT EXISTS ix_horse_sire ON horse(sire_id);
 CREATE INDEX IF NOT EXISTS ix_horse_dam ON horse(dam_id);
 CREATE INDEX IF NOT EXISTS ix_horse_status ON horse(status);
-CREATE INDEX IF NOT EXISTS ix_horse_birth ON horse(birth_year);
-CREATE INDEX IF NOT EXISTS ix_horse_family ON horse(family_id);
-CREATE INDEX IF NOT EXISTS ix_horse_line ON horse(line_id);
 
 -- 系統間の相性(ニックス)。line_a=父の系統、line_b=母父の系統。内部値。
 CREATE TABLE IF NOT EXISTS nick (
@@ -133,24 +153,7 @@ CREATE TABLE IF NOT EXISTS race (
 CREATE INDEX IF NOT EXISTS ix_race_date ON race(date);
 CREATE INDEX IF NOT EXISTS ix_race_name ON race(name);
 
-CREATE TABLE IF NOT EXISTS result (
-    race_id INTEGER,
-    horse_id INTEGER,
-    frame INTEGER, number INTEGER,
-    impost REAL,              -- 斤量
-    jockey_id INTEGER, trainer_id INTEGER, owner_id INTEGER,
-    body_weight INTEGER, weight_diff INTEGER,
-    odds REAL, popularity INTEGER,
-    finish INTEGER,           -- 着順(取消・除外・中止は NULL)
-    status TEXT,              -- '' / 取消 / 除外 / 中止 / 降着
-    time REAL,                -- 走破タイム(秒)
-    margin TEXT,              -- 着差
-    corners TEXT,             -- コーナー通過順 例 '3-3-2-1'
-    last3f REAL,              -- 上り3F
-    prize INTEGER,            -- 獲得賞金(万円)
-    cond REAL,                -- レース時点の調子(-1〜+1)
-    PRIMARY KEY (race_id, horse_id)
-);
+{RESULT_TABLE}
 CREATE INDEX IF NOT EXISTS ix_result_horse ON result(horse_id);
 CREATE INDEX IF NOT EXISTS ix_result_jockey ON result(jockey_id);
 
@@ -203,16 +206,44 @@ CREATE INDEX IF NOT EXISTS ix_sale_lot_sale ON sale_lot(year, sale);
 -- 終わった年のリーディング順位(人物ページで1回計算して残す)
 CREATE TABLE IF NOT EXISTS person_rank (kind TEXT, year INTEGER, person_id INTEGER, rank INTEGER,
     PRIMARY KEY (kind, year, person_id));
-
--- 人物ページ・詳細検索用
-CREATE INDEX IF NOT EXISTS ix_result_trainer ON result(trainer_id);
-CREATE INDEX IF NOT EXISTS ix_result_owner ON result(owner_id);
-CREATE INDEX IF NOT EXISTS ix_horse_owner ON horse(owner_id);
-CREATE INDEX IF NOT EXISTS ix_horse_trainer ON horse(trainer_id);
-CREATE INDEX IF NOT EXISTS ix_horse_breeder ON horse(breeder_id);
 """
+
+
+def _rebuild(con, name, sql, exprs):
+    """表を新しい定義で作り直し、中身を移す。索引は、残すものだけ作り直す"""
+    con.execute(sql.replace(f'CREATE TABLE IF NOT EXISTS {name} (', f'CREATE TABLE new_{name} (', 1).rstrip(';'))
+    cols = [r[1] for r in con.execute(f'PRAGMA table_info(new_{name})')]
+    con.execute(f'INSERT INTO new_{name}({",".join(cols)}) SELECT {",".join(exprs.get(c, c) for c in cols)} '
+                f'FROM {name}')
+    con.execute(f'DROP TABLE {name}')
+    con.execute(f'ALTER TABLE new_{name} RENAME TO {name}')
+    for line in SCHEMA.splitlines():
+        if line.startswith('CREATE INDEX') and f' ON {name}(' in line:
+            con.execute(line)
+
+
+def _pack(con):
+    """版2→3: 能力と競馬場の相性を詰め、result の主キーの索引と、あまり使わない索引をなくす"""
+    names = [f'{p}_{k}' for p in ('bv', 'pot') for k in TRAITS]
+    n = len(TRAITS)
+
+    def ability(*v):
+        return codec.pack_ability(dict(zip(TRAITS, v[:n])), dict(zip(TRAITS, v[n:])))
+
+    def affinity(text):
+        return codec.pack_affinity(json.loads(text)) if text else None
+
+    con.create_function('pack_ability', len(names), ability, deterministic=True)
+    con.create_function('pack_affinity', 1, affinity, deterministic=True)
+    _rebuild(con, 'horse', HORSE_TABLE,
+             {'ability': f'pack_ability({",".join(names)})', 'venue_aff': 'pack_affinity(venue_aff)'})
+    _rebuild(con, 'result', RESULT_TABLE, {})
+    con.execute('DROP INDEX IF EXISTS ix_result_trainer')
+    con.execute('DROP INDEX IF EXISTS ix_result_owner')
+
 
 # 版 n のセーブを n+1 にする手順。{n: ['ALTER TABLE ...']} か {n: 接続を受け取る関数}
 MIGRATE = {
     1: ['CREATE TABLE favorite (horse_id INTEGER PRIMARY KEY)'],
+    2: _pack,
 }

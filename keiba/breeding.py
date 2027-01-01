@@ -1,7 +1,7 @@
 """生産: 種付け相手の選択、仔馬の誕生、種牡馬・繁殖牝馬の入れ替え、種付け料。"""
 import math
 
-from . import genetics
+from . import codec, genetics
 from .model import Horse
 
 MAX_F = 0.07            # これを超える近交になる配合は避ける(2×3 までは許す)
@@ -20,7 +20,7 @@ def bv_of(w, hid):
     row = w.con.execute('SELECT * FROM horse WHERE id=?', (hid,)).fetchone()
     if row is None:
         return None
-    return {k: row[f'bv_{k}'] for k in genetics.TRAITS}
+    return codec.unpack_ability(row['ability'])[0]
 
 
 def dam_sire_line(w, dam):

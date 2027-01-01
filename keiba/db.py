@@ -64,6 +64,10 @@ def _migrate(con, version):
                 con.execute(sql)
     set_meta(con, version=info.VERSION)
     con.commit()
+    try:
+        con.execute('VACUUM')       # 作り直した表の分の空きを詰める
+    except sqlite3.OperationalError:
+        pass                        # 空き容量が足りなくても、読み替えは済んでいる
 
 
 def get_meta(con, *keys):
