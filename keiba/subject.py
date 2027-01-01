@@ -31,8 +31,9 @@ def weeks_of(w, until, years):
         return 1
     if until == 'month':
         return 4
-    to_year_end = 53 - w.week if w.week > 0 else 53
-    return to_year_end if until == 'year' else to_year_end + (years - 1) * 53
+    per_year = program.weeks_in_year(w.year)
+    to_year_end = per_year - max(w.week, 1) + 1      # 開幕前(0週)は、1週目からと同じ
+    return to_year_end if until == 'year' else to_year_end + (years - 1) * per_year
 
 
 def advance(w, until, years):

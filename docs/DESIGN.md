@@ -63,9 +63,8 @@
 
 ## 3. 時間の進み方
 
-- 1年 = 53週前後。`w.year`・`w.week`(0 = 開幕前)。通算週は `season.aw(year, week) = year*60 + week`(`ready_at` などに使う)
+- 1年 = 52週(`program.weeks_in_year`)。`w.year`・`w.week`(0 = 開幕前)。通算週は `season.aw(year, week) = year*60 + week`(`ready_at` などに使う)
 - `subject.advance` が週単位の手順。1週 = `season.prepare_week(w)`→ `season.finish_week(w, pend)`。1週ごとに `app.py` が書き出して確定し、停止やエラーのときは前の週まで戻る
-- 「年末まで」「N年」は、開幕前に始めると1週多く進む(`subject.weeks_of` が53週で数えるため)
 - `prepare_week`: 番組を用意し、出走できる馬(`ready_at <= now`)が各レースに申し込み、重賞は頭数をそろえ(`_fill_graded`)、定員オーバーは除外する
   - 除外の優先: 重賞は賞金順 → 格上挑戦から外れる → ファン投票の上位10頭は外れない
   - 条件戦は除外回数の多い馬を優先する
