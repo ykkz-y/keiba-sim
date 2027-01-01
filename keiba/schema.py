@@ -183,6 +183,9 @@ CREATE TABLE IF NOT EXISTS used_name (en INTEGER, name TEXT, PRIMARY KEY (en, na
 CREATE TABLE IF NOT EXISTS hall_of_fame (horse_id INTEGER PRIMARY KEY, year INTEGER, how TEXT, status TEXT,
     reasons TEXT, date TEXT);
 
+-- お気に入りの馬(favorite.py)
+CREATE TABLE IF NOT EXISTS favorite (horse_id INTEGER PRIMARY KEY);
+
 -- ファン投票(宝塚記念・有馬記念)。stage: 1・2=中間発表、3=最終結果
 CREATE TABLE IF NOT EXISTS fan_vote (year INTEGER, race TEXT, stage INTEGER, rank INTEGER, horse_id INTEGER,
     votes INTEGER);
@@ -210,4 +213,6 @@ CREATE INDEX IF NOT EXISTS ix_horse_breeder ON horse(breeder_id);
 """
 
 # 版 n のセーブを n+1 にする手順。{n: ['ALTER TABLE ...']} か {n: 接続を受け取る関数}
-MIGRATE = {}
+MIGRATE = {
+    1: ['CREATE TABLE favorite (horse_id INTEGER PRIMARY KEY)'],
+}

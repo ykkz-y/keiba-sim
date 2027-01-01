@@ -1,7 +1,7 @@
 """app.py から呼ばれる題材側の窓口(題材ファイル)"""
 import os
 
-from . import api, browse, fanvote, hof, market, program, season, stats, world
+from . import api, browse, fanvote, favorite, hof, market, program, season, stats, world
 from .core import Progress, UserError
 from .model import World
 
@@ -22,7 +22,7 @@ def label(w):
 
 
 def status(w):
-    return dict(api.status(w), save=os.path.basename(w.path))
+    return dict(api.status(w), save=os.path.basename(w.path), favorites=favorite.ids(w))
 
 
 def weeks_of(w, until, years):
@@ -57,6 +57,7 @@ GET = {
     'sales': lambda w, q: market.sales_list(w),
     'catalog': lambda w, q: market.catalog(w, int(q['year']), q['key'], q),
     'hof': lambda w, q: hof.page(w),
+    'favorites': lambda w, q: favorite.page(w),
     'fanvote': lambda w, q: fanvote.page(w, q.get('year')),
     'calendar': lambda w, q: api.calendar(w, int(q.get('year', w.year))),
     'day': lambda w, q: api.day(w, q['date']),
@@ -81,11 +82,15 @@ GET = {
 
 # ---- 世界を変える操作 ----
 def act(w, b):
-    """顕彰馬の追加・取り消し。"""
+    """顕彰馬とお気に入りの追加・取り消し。"""
     if b['action'] == 'hof_add':
         hof.add(w, b['horse_id'], program.week_saturday(w.year, max(1, w.week)).isoformat())
     elif b['action'] == 'hof_remove':
         hof.remove(w, b['horse_id'])
+    elif b['action'] == 'fav_add':
+        favorite.add(w, b['horse_id'])
+    elif b['action'] == 'fav_remove':
+        favorite.remove(w, b['horse_id'])
     else:
         raise UserError('できない操作です')
 

@@ -235,8 +235,9 @@ def horse(w, hid):
                 earnings=g('earnings'), grade_wins=g('grade_wins'), g1_wins=g('g1_wins'),
                 prehistory=bool(g('prehistory')), stud_fee=g('stud_fee'), inbreed_f=g('inbreed_f'),
                 injury=g('injury') if status == 'racing' else None, origin=imports.origin_text(g('origin')))
-    from . import hof
+    from . import favorite, hof
     info['hof'] = hof.status_of(w, hid)
+    info['favorite'] = favorite.has(w, hid)
     if w.show_all:
         pot = h.pot if h is not None else {k: row[f'pot_{k}'] for k in TRAITS}
         info['abilities'] = _abilities(pot, age if age else 4)

@@ -6,6 +6,13 @@ const get = (ep, params = {}) => api(ep, params);
 UI.date = (s) => `${esc(s.label)} <span class="small next">(${esc(s.next)})</span> <a class="savechip" href="#/saves" title="セーブ一覧を開く">${esc(s.save)}</a>`;
 UI.newNote = () => '架空の祖先馬(種牡馬30頭・牝馬の家系100)から30年分の前史を作り、2026年の年明けから始めます。1分ほどかかります。同じシードなら同じ世界になります。';
 
+// お気に入りの馬は、どの画面でも馬名のリンクに★を付ける。見出しの更新のたびに指定を作り直す
+const favStyle = document.head.appendChild(document.createElement('style'));
+UI.buttons = (s) => {
+  favStyle.textContent = s.favorites.length
+    ? `${s.favorites.map((id) => `main a[href="#/horse/${id}"]::before`).join(',')} { content: '★'; color: var(--mark); }` : '';
+};
+
 // 下の階層の画面は、親のメニュー項目を光らせる
 Object.assign(parents, { race: 'calendar', day: 'calendar', sale: 'market', sireline: 'sirelines', families: 'sirelines',
   family: 'sirelines', search: 'find', fanvote: 'graded' });
@@ -162,7 +169,7 @@ async function pageHorse(id) {
       ${h.injury ? `<dt>状態</dt><dd>${esc(h.injury)}で休養中</dd>` : ''}
       <dt>近交係数</dt><dd>${h.inbreed_f != null ? (h.inbreed_f * 100).toFixed(2) + '%' : '-'}</dd>
     </dl></div>
-    ${hofPanel(h)}${salesPanel(h)}
+    ${favPanel(h)}${hofPanel(h)}${salesPanel(h)}
     ${h.abilities ? `<h2>能力 <span class="muted small">(設定で「すべての馬の能力を表示」がオンのため表示)</span></h2><div class="panel abil">
       ${h.abilities.map((a) => `<div>${a.rank ? `<span class="rank r${a.rank}">${a.rank}</span>` : ''}${esc(a.label)} <b>${esc(a.value)}</b></div>`).join('')}</div>` : ''}
     ${h.history_wins.length ? `<h2>主な勝ち鞍(前史)</h2><div class="panel">${h.history_wins.map((x) => `${x.year} ${badge(x.grade)}${esc(x.race)}`).join(' / ')}</div>` : ''}
@@ -526,6 +533,21 @@ routes.push([/^#\/fanvote(?:\/(\d+))?$/, async (year) => {
     }).join('') : '<p class="muted">この年のファン投票はまだありません(宝塚記念は5月中旬、有馬記念は11月中旬から発表)。</p>'}`;
 }]);
 
+// ---- お気に入り ----
+const favButton = (id, on) => `<button data-fav="${on ? 'fav_remove' : 'fav_add'}" data-id="${id}">${on ? 'お気に入りから外す' : '☆ お気に入りに登録'}</button>`;
+const favPanel = (h) => `<div class="panel"><div class="row">${h.favorite ? '<b>★ お気に入り</b> <a href="#/favorites">お気に入りの一覧</a>' : ''}${favButton(h.id, h.favorite)}</div></div>`;
+
+routes.push([/^#\/favorites$/, async () => {
+  const list = await get('favorites');
+  const last = (r) => (r ? `${dateShort(r.date)} ${raceLink(r.race_id, r.short, r.grade)} ${r.finish ? `${r.finish}着` : esc(r.status)}` : '<span class="muted">-</span>');
+  return `<h1>お気に入り <span class="muted small">${list.length}頭</span></h1>
+    ${list.length ? `<div class="scroll"><table><thead><tr><th>馬名</th><th>性齢</th><th>状態</th><th>父</th><th>母</th><th>成績</th><th>重賞</th><th>G1</th><th>賞金</th><th>最後の出走</th><th></th></tr></thead><tbody>
+    ${list.map((x) => `<tr><td>${horseLink(x.id, x.name)}</td><td>${esc(x.sex)}${x.age != null ? x.age + '歳' : ''}</td><td>${esc(x.status)}</td>
+      <td>${horseLink(x.sire_id, x.sire)}</td><td>${horseLink(x.dam_id, x.dam)}</td><td>${x.starts}戦${x.wins}勝</td><td class="num">${x.graded || ''}</td><td class="num">${x.g1 || ''}</td>
+      <td class="num">${yen(x.earnings)}</td><td>${last(x.last)}</td><td>${favButton(x.id, true)}</td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="muted">まだ登録した馬はいません。馬のページの「☆ お気に入りに登録」で加えられます。</p>'}`;
+}]);
+
 // ---- 顕彰馬 ----
 routes.push([/^#\/hof$/, async () => {
   const d = await get('hof');
@@ -580,6 +602,16 @@ function saleFilter() {
 
 main.addEventListener('click', async (e) => {
   if (e.target.id === 'q-go') saleFilter();
+  const fav = e.target.closest('button[data-fav]');
+  if (fav) {
+    fav.disabled = true;
+    try {
+      await post('act', { action: fav.dataset.fav, horse_id: fav.dataset.id });
+      flash(fav.dataset.fav === 'fav_add' ? 'お気に入りに登録しました' : 'お気に入りから外しました');
+    } catch (err) { toast(err.message); }
+    await refresh();
+    return;
+  }
   const b = e.target.closest('button[data-hof]');
   if (!b) return;
   if (b.dataset.hof === 'hof_remove' && !b.dataset.armed) {   // 外すのは2回押して実行する
