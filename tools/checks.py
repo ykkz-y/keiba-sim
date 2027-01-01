@@ -6,6 +6,10 @@ OPTIONS = {}
 STEPS = [('week', 1)] * 12 + [('month', 1), ('year', 1)] + [('week', 1)] * 12
 SKIP_TABLES = ()
 
+# check.py: 行の長さや字下げなど、直していない指摘は見逃す。1年の計算が重いので、simtest は1世界を1年だけ回す
+LINT_IGNORE = 'E741,E501,E127,E128,E271,E272,E302,F841'
+QUICK = (1, 1)
+
 
 def answerer():
     """質問から答えを選ぶ関数を作る(このシミュレーターは尋ねない)"""

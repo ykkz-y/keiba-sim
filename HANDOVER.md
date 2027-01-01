@@ -38,4 +38,4 @@ Windows のヘッドレス Chrome(デスクトップ機)で測った値。シー
 ## 分かっていて直していないこと
 
 - 開幕前に「年末まで」「N年」を押すと、1週多く進む(`keiba/subject.py` の `weeks_of`)
-- `python -m flake8 .` は、題材のファイル(`courses.py`・`season.py` など)の行の長さや字下げで指摘が出る
+- `python -m flake8 .` は、題材のファイル(`courses.py`・`season.py` など)の行の長さや字下げで指摘が出る(`tools/check.py` では、`checks.py` の `LINT_IGNORE` で見逃している。直したら指定を外す)

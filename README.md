@@ -60,6 +60,7 @@ Windows では `競馬シミュレーター.bat` のダブルクリックでも�
 仕組みは [docs/DESIGN.md](docs/DESIGN.md) にまとめています。土台は、世界を進めて眺めるシミュレーター用のひな形と共通です。
 
 ```
+python tools/check.py                # 構文・再現性・整合性をまとめて確かめる(flake8 と Node.js 22 以降が要る。数分かかる)
 python tools/program_check.py 2026   # 年間番組表の集計
 python tools/newworld_check.py 1 30  # 世界の生成(前史)と血統の集計
 python tools/report.py 5 1           # 画面なしで5年進めて詳しい統計を見る
@@ -87,6 +88,8 @@ Python を入れなくても、https://ykkz-y.github.io/keiba-sim/ を開けば�
 ```
 python tools/build_site.py --serve
 ```
+
+`main` に送ると、`tools/check.py` が通れば GitHub Pages に公開されます。
 
 ## ライセンス
 
