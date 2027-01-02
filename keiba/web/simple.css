@@ -1,0 +1,59 @@
+/* シンプルな見た目(題材ファイル)。theme.css と style.css の後に読んで上書きする。
+   飾りを置かず、ブラウザ標準の部品と罫線の表にする。常に暗い背景 */
+:root {
+  color-scheme: dark;
+  --bg: #111; --panel: #111; --text: #ddd; --muted: #999; --line: #555; --rule: #888; --head: #222; --hover: #1d1d1d;
+  --accent: #8ab4f8; --action: #444; --action-text: #fff; --accent-text: #fff; --mast: #111; --mast-text: #ddd; --current: #ddd;
+  --link: #8ab4f8; --focus: #8ab4f8; --notice: #111; --sel: #1e3354;
+  /* 題材の色は theme.css の暗い配色と同じ値 */
+  --score: #f0a070; --good: #6cc48f; --bad: #f08a7e; --warn: #e0b04a; --mark: #ff8a50; --win: #3a3218; --mine: #1f3328; --male: #19212c; --female: #2a1d22; --rk1: #4d2420; --rk2: #1e3150; --rk3: #1e3d26; --rank1-bg: #e4e6e1; --rank1-fg: #141614; --rank2-bg: #7cc49a; --rank2-fg: #102016; --rank3-bg: #2d4a39; --rank3-fg: #d6eadb; --rank4-bg: transparent; --rank4-fg: #e4e6e1; --rank4-bd: #7d877e; --rank5-bg: transparent; --rank5-fg: #8d968e; --rank5-bd: #3d443e;
+}
+html { scrollbar-gutter: stable; }
+body { font-family: "BIZ UDGothic", "MS Gothic", "Hiragino Sans", monospace; }
+a { text-decoration: underline; }
+
+button, header button, header button.primary, header .adv button.primary, header .years input, header .years button,
+button.go, button.danger, input, input[type=text], input[type=number], select, nav input {
+  background: revert; border: revert; border-radius: revert; color: revert;
+}
+header button:hover:enabled, header button.primary:hover:enabled { background: revert; }
+header button.primary { font-weight: 700; }
+button.danger { color: var(--bad); }
+
+header { border-bottom: 1px solid var(--rule); }
+.bar { padding: 6px 12px; }
+.logo { font-size: 14px; text-decoration: none; }
+#date { font-size: 14px; font-weight: 400; }
+nav { background: none; border-top: 1px solid var(--line); }
+nav a { color: var(--link); padding: 4px 8px; border: 0; }
+nav a:hover { background: none; text-decoration: underline; }
+nav a[aria-current] { color: var(--text); text-decoration: none; }
+.nav-group { border-left-color: var(--line); }
+
+main { max-width: none; margin: 0; padding: 10px 12px; }
+h1 { font-size: 18px; }
+h2 { font-size: 15px; border-bottom: 0; padding: 0; }
+
+table { width: auto; }
+table.month { width: 100%; }
+main th, main td, th, td { padding-top: 2px; padding-bottom: 2px; border: 1px solid var(--line); }
+th { color: var(--text); }
+
+.tabs { gap: 14px; }
+.tabs a, .tabs a.on, .tabs a[aria-current] { padding: 0; border: 0; background: none; color: var(--link); }
+.tabs a.on, .tabs a[aria-current] { color: var(--text); font-weight: 700; text-decoration: none; }
+.tabs button[aria-pressed=true] { background: var(--action); color: var(--action-text); }
+a.btn { padding: 0; background: none; color: var(--link); font-weight: 400; }
+
+.panel, .day, .gcard, .card, .series, .teams a, .tags span, .badge, .frame, .chip, .box, .chart, .chart .tip,
+.find fieldset, .node, .rank, .grade, .cond, .gai, .savechip, dialog#cover, #toast, #flash { border-radius: 0; box-shadow: none; }
+
+/* 狭い画面では、入りきらない表をページではなく表の中で横にスクロールする */
+@media (max-width: 700px) {
+  main table { display: block; max-width: 100%; overflow-x: auto; }
+  main .cols > *, main .grid2 > *, main .venues > * { min-width: 0; }
+}
+
+/* 等幅寄りの字は横に広いので、列の多い結果表が 1280px に収まる大きさにする */
+main table { font-size: 13px; }
+main th, main td { padding-left: 4px; padding-right: 4px; }
